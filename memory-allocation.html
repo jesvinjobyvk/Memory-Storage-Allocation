@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Memory Allocation Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@300;400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07071a;
+    --surface: #0d0d1a;
+    --border: #1f1f3a;
+    --first: #00e5ff;
+    --best: #69ff47;
+    --worst: #ff6d00;
+    --text: #e8e8f0;
+    --muted: #55556a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    padding: 40px 20px;
+    background-image: radial-gradient(ellipse at 20% 20%, #00e5ff08 0%, transparent 50%),
+                      radial-gradient(ellipse at 80% 80%, #69ff4708 0%, transparent 50%);
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 48px; }
+  header .eyebrow {
+    font-size: 10px; letter-spacing: 6px; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(26px, 5vw, 52px);
+    font-weight: 300;
+    color: #fff;
+    letter-spacing: -1px;
+    text-shadow: 0 0 60px rgba(0,229,255,0.3);
+    margin-bottom: 10px;
+  }
+  header .subtitle { font-size: 12px; color: var(--muted); letter-spacing: 3px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 32px;
+  }
+
+  .input-group { margin-bottom: 24px; }
+  .input-label {
+    font-size: 10px; letter-spacing: 3px; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 10px; display: block;
+  }
+  .tags {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 30px;
+  }
+  .tag {
+    background: #1a1a2e; border: 1px solid #333; border-radius: 6px;
+    padding: 5px 10px; font-size: 12px; color: #ccc; cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    display: flex; align-items: center; gap: 6px; transition: border-color 0.2s;
+  }
+  .tag:hover { border-color: #ff444466; }
+  .tag .remove { color: var(--muted); font-size: 16px; line-height: 1; }
+  .tag .remove:hover { color: #ff4444; }
+  .input-row { display: flex; gap: 8px; }
+  .input-row input {
+    background: #060614; border: 1px solid #2a2a4a; border-radius: 8px;
+    color: #eee; padding: 9px 14px; font-size: 13px; outline: none; flex: 1;
+    font-family: 'Share Tech Mono', monospace; transition: border-color 0.2s;
+  }
+  .input-row input:focus { border-color: #00e5ff44; }
+  .btn-add {
+    background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 8px;
+    color: #888; padding: 9px 18px; cursor: pointer; font-size: 13px;
+    font-family: 'Share Tech Mono', monospace; transition: all 0.2s;
+  }
+  .btn-add:hover { border-color: #00e5ff44; color: #00e5ff; }
+
+  .btn-run {
+    background: linear-gradient(135deg, rgba(0,229,255,0.1), rgba(0,180,216,0.05));
+    border: 1px solid rgba(0,229,255,0.3); border-radius: 10px;
+    color: var(--first); padding: 13px 36px; font-size: 12px;
+    letter-spacing: 3px; text-transform: uppercase; cursor: pointer;
+    font-family: 'Share Tech Mono', monospace; transition: all 0.3s;
+  }
+  .btn-run:hover { background: rgba(0,229,255,0.15); box-shadow: 0 0 20px rgba(0,229,255,0.15); }
+  .btn-run:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+
+  .algo-card {
+    background: var(--surface);
+    border-radius: 16px; padding: 24px;
+    border: 1px solid transparent;
+    animation: fadeUp 0.5s ease forwards;
+    opacity: 0; transform: translateY(16px);
+  }
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+  .algo-card:nth-child(1) { animation-delay: 0.05s; border-color: rgba(0,229,255,0.15); box-shadow: 0 0 30px rgba(0,229,255,0.05); }
+  .algo-card:nth-child(2) { animation-delay: 0.15s; border-color: rgba(105,255,71,0.15); box-shadow: 0 0 30px rgba(105,255,71,0.05); }
+  .algo-card:nth-child(3) { animation-delay: 0.25s; border-color: rgba(255,109,0,0.15); box-shadow: 0 0 30px rgba(255,109,0,0.05); }
+
+  .card-header { margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #1f1f3a; }
+  .card-algo-name { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 4px; }
+  .card-algo-desc { font-size: 11px; color: var(--muted); font-family: 'Syne', sans-serif; }
+
+  .section-label { font-size: 10px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+
+  .alloc-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 6px;
+    border: 1px solid transparent; transition: all 0.3s;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .alloc-name { flex: 1; font-size: 13px; color: #ccc; }
+  .alloc-name span { color: var(--muted); font-size: 11px; }
+  .alloc-dest { font-size: 12px; }
+
+  .block-row { margin-bottom: 10px; }
+  .block-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .block-bar { height: 18px; background: #0a0a1a; border-radius: 4px; overflow: hidden; }
+  .block-fill { height: 100%; border-radius: 4px 0 0 4px; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+
+  .card-footer {
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid #1f1f3a;
+    display: flex; justify-content: space-between; font-size: 12px; color: var(--muted);
+  }
+
+  .error-msg {
+    background: rgba(255,0,0,0.07); border: 1px solid rgba(255,0,0,0.2);
+    border-radius: 8px; padding: 10px 14px; color: #ff6b6b; font-size: 12px; margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">Operating Systems · Memory Management</div>
+    <h1>Dynamic Storage Allocation</h1>
+    <div class="subtitle">First Fit &nbsp;·&nbsp; Best Fit &nbsp;·&nbsp; Worst Fit</div>
+  </header>
+
+  <div class="panel">
+    <div class="input-group">
+      <label class="input-label">Memory Blocks</label>
+      <div class="tags" id="blocks-tags"></div>
+      <div class="input-row">
+        <input type="number" id="block-input" placeholder="Size in KB..." min="1" />
+        <button class="btn-add" onclick="addValue('block')">+ Add</button>
+      </div>
+    </div>
+    <div class="input-group">
+      <label class="input-label">Processes</label>
+      <div class="tags" id="processes-tags"></div>
+      <div class="input-row">
+        <input type="number" id="process-input" placeholder="Size in KB..." min="1" />
+        <button class="btn-add" onclick="addValue('process')">+ Add</button>
+      </div>
+    </div>
+    <div id="error-msg" style="display:none" class="error-msg"></div>
+    <button class="btn-run" id="run-btn" onclick="runSimulation()">Run Simulation →</button>
+  </div>
+
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+const PROCESS_COLORS = ["#c471ed","#12c2e9","#f64f59","#f7971e","#7bed9f","#eccc68","#a29bfe","#fd79a8"];
+const ALGOS = {
+  firstFit: { label: "First Fit", desc: "Allocates to the first block with enough space", color: "#00e5ff" },
+  bestFit:  { label: "Best Fit",  desc: "Allocates to the smallest sufficient block",     color: "#69ff47" },
+  worstFit: { label: "Worst Fit", desc: "Allocates to the largest available block",        color: "#ff6d00" },
+};
+
+let blocks = [120, 300, 250, 600, 350];
+let processes = [210, 180, 500, 260];
+
+function renderTags() {
+  const bTags = document.getElementById('blocks-tags');
+  const pTags = document.getElementById('processes-tags');
+  bTags.innerHTML = blocks.map((v, i) =>
+    `<span class="tag">${v} KB <span class="remove" onclick="removeVal('block',${i})">×</span></span>`).join('');
+  pTags.innerHTML = processes.map((v, i) =>
+    `<span class="tag">${v} KB <span class="remove" onclick="removeVal('process',${i})">×</span></span>`).join('');
+}
+
+function addValue(type) {
+  const id = type === 'block' ? 'block-input' : 'process-input';
+  const v = parseInt(document.getElementById(id).value);
+  if (!isNaN(v) && v > 0) {
+    if (type === 'block') blocks.push(v); else processes.push(v);
+    document.getElementById(id).value = '';
+    renderTags();
+  }
+}
+
+function removeVal(type, i) {
+  if (type === 'block') blocks.splice(i, 1); else processes.splice(i, 1);
+  renderTags();
+}
+
+document.getElementById('block-input').addEventListener('keydown', e => e.key==='Enter' && addValue('block'));
+document.getElementById('process-input').addEventListener('keydown', e => e.key==='Enter' && addValue('process'));
+
+// Algorithms
+function firstFit(blks, procs) {
+  const b = [...blks];
+  const allocs = procs.map((p, i) => {
+    for (let j = 0; j < b.length; j++) {
+      if (b[j] >= p) {
+        const r = { process: i+1, size: p, block: j+1, remaining: b[j]-p, allocated: true };
+        b[j] -= p; return r;
+      }
+    }
+    return { process: i+1, size: p, block: null, allocated: false };
+  });
+  return { allocations: allocs, finalBlocks: b };
+}
+
+function bestFit(blks, procs) {
+  const b = [...blks];
+  const allocs = procs.map((p, i) => {
+    let best = -1;
+    for (let j = 0; j < b.length; j++)
+      if (b[j] >= p && (best === -1 || b[j] < b[best])) best = j;
+    if (best !== -1) {
+      const r = { process: i+1, size: p, block: best+1, remaining: b[best]-p, allocated: true };
+      b[best] -= p; return r;
+    }
+    return { process: i+1, size: p, block: null, allocated: false };
+  });
+  return { allocations: allocs, finalBlocks: b };
+}
+
+function worstFit(blks, procs) {
+  const b = [...blks];
+  const allocs = procs.map((p, i) => {
+    let worst = -1;
+    for (let j = 0; j < b.length; j++)
+      if (b[j] >= p && (worst === -1 || b[j] > b[worst])) worst = j;
+    if (worst !== -1) {
+      const r = { process: i+1, size: p, block: worst+1, remaining: b[worst]-p, allocated: true };
+      b[worst] -= p; return r;
+    }
+    return { process: i+1, size: p, block: null, allocated: false };
+  });
+  return { allocations: allocs, finalBlocks: b };
+}
+
+function runSimulation() {
+  if (!blocks.length || !processes.length) {
+    showError("Please add at least one block and one process.");
+    return;
+  }
+  hideError();
+  const results = {
+    firstFit: firstFit(blocks, processes),
+    bestFit: bestFit(blocks, processes),
+    worstFit: worstFit(blocks, processes),
+  };
+  renderResults(results);
+}
+
+function renderResults(results) {
+  const container = document.getElementById('results');
+  container.innerHTML = '';
+  Object.entries(ALGOS).forEach(([key, meta], cardIdx) => {
+    const data = results[key];
+    const card = document.createElement('div');
+    card.className = 'algo-card';
+
+    const allocHtml = data.allocations.map((a, i) => {
+      const color = a.allocated ? PROCESS_COLORS[i % PROCESS_COLORS.length] : '#ff4444';
+      return `<div class="alloc-item" style="background:${color}11; border-color:${color}33;">
+        <div class="dot" style="background:${color}"></div>
+        <div class="alloc-name">P${a.process} <span>(${a.size} KB)</span></div>
+        <div class="alloc-dest" style="color:${color}">${a.allocated ? `→ Block ${a.block}` : '✗ No fit'}</div>
+      </div>`;
+    }).join('');
+
+    const blockHtml = data.finalBlocks.map((rem, i) => {
+      const orig = blocks[i];
+      const pct = ((orig - rem) / orig * 100).toFixed(1);
+      const proc = data.allocations.find(a => a.block === i+1);
+      const fillColor = proc ? PROCESS_COLORS[data.allocations.indexOf(proc) % PROCESS_COLORS.length] : '#333';
+      return `<div class="block-row">
+        <div class="block-meta"><span>Block ${i+1} (${orig} KB)</span><span>${rem}/${orig} free</span></div>
+        <div class="block-bar"><div class="block-fill" style="width:${pct}%;background:${fillColor}"></div></div>
+      </div>`;
+    }).join('');
+
+    const allocated = data.allocations.filter(a => a.allocated).length;
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="card-algo-name" style="color:${meta.color}">${meta.label}</div>
+        <div class="card-algo-desc">${meta.desc}</div>
+      </div>
+      <div class="section-label">Allocations</div>
+      ${allocHtml}
+      <div style="margin-top:20px" class="section-label">Block Utilization</div>
+      ${blockHtml}
+      <div class="card-footer">
+        <span>Allocated</span>
+        <span style="color:${meta.color}">${allocated} / ${data.allocations.length} processes</span>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideError() { document.getElementById('error-msg').style.display = 'none'; }
+
+renderTags();
+runSimulation();
+</script>
+</body>
+</html>
